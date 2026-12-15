@@ -1,31 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
+import { mountCrimson } from "./crimson";
 
 export default function AtelierHero() {
-  const stageRef = useRef<HTMLDivElement>(null);
-
-  function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    const stage = stageRef.current;
-    if (!stage || event.pointerType !== "mouse" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const rect = stage.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
-    const y = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
-    stage.style.setProperty("--rotate-y", String(x * 10));
-    stage.style.setProperty("--rotate-x", String(y * -4));
-    stage.style.setProperty("--glow-x", String(50 + x * 18) + "%");
-    stage.style.setProperty("--glow-y", String(42 + y * 12) + "%");
-  }
-
-  function resetPointer() {
-    const stage = stageRef.current;
-    if (!stage) return;
-    stage.style.setProperty("--rotate-y", "0");
-    stage.style.setProperty("--rotate-x", "0");
-    stage.style.setProperty("--glow-x", "62%");
-    stage.style.setProperty("--glow-y", "42%");
-  }
+  const modelRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    if (modelRef.current) {
+      void mountCrimson(modelRef.current, controller.signal).catch(() => {
+        // Keep the transparent poster when WebGL or the asset is unavailable.
+      });
+    }
+    return () => controller.abort();
+  }, []);
 
   return (
     <section className="relative min-h-[92vh] overflow-hidden bg-[#0b0b0b] text-white">
@@ -71,69 +60,19 @@ export default function AtelierHero() {
           </div>
         </div>
 
-        <div
-          ref={stageRef}
-          onPointerMove={handlePointerMove}
-          onPointerLeave={resetPointer}
-          className="relative mt-8 h-[58vh] min-h-[320px] md:min-h-[480px] [perspective:1200px] md:mt-0 md:h-[76vh]"
-          style={
-            {
-              "--rotate-y": "0",
-              "--rotate-x": "0",
-              "--glow-x": "62%",
-              "--glow-y": "42%",
-            } as React.CSSProperties
-          }
-        >
-          <div
-            className="absolute inset-0 transition-[filter] duration-500"
-            style={{
-              transformStyle: "preserve-3d",
-              transform: "rotateX(calc(var(--rotate-x) * 1deg)) rotateY(calc(var(--rotate-y) * 1deg))",
-            }}
-          >
-            <div
-              className="absolute left-1/2 top-[10%] h-[72%] w-[72%] -translate-x-1/2 rounded-full blur-3xl"
-              style={{
-                background:
-                  "radial-gradient(circle at var(--glow-x) var(--glow-y), rgba(224,194,124,.35), transparent 45%)",
-              }}
+        <div className="relative mt-8 h-[58svh] min-h-[360px] md:mt-0 md:h-[76svh] md:min-h-[480px]">
+          <div aria-hidden="true" className="absolute inset-x-[8%] top-[9%] bottom-[14%] rounded-full border border-[#e8d5ae]/15 bg-[radial-gradient(ellipse,#c69c5233,transparent_72%)]" />
+          <div className="absolute inset-x-0 top-0 bottom-10">
+            <canvas
+              ref={modelRef}
+              tabIndex={0}
+              aria-label="Crimson lehenga on a mannequin. Drag or use arrow keys to rotate. Press Home to reset."
+              className="peer absolute inset-0 z-10 h-full w-full touch-pan-y opacity-0 data-[ready=true]:cursor-grab data-[ready=true]:opacity-100 active:cursor-grabbing"
             />
-
-            <div className="absolute left-1/2 top-[8%] h-[78%] w-[70%] -translate-x-1/2 rounded-[50%] border border-white/10 bg-white/[0.025] shadow-[0_40px_100px_rgba(0,0,0,.35)] [transform:translateZ(-60px)_rotateY(-7deg)]" />
-
-            <div className="absolute bottom-[7%] left-1/2 h-8 w-[54%] -translate-x-1/2 rounded-full border border-[#d2b56b]/30 bg-[#c5a45f]/10 blur-[1px] [transform:translateZ(-20px)]" />
-
-            <div className="absolute left-1/2 top-[12%] h-[72%] w-[46%] -translate-x-1/2 [transform-style:preserve-3d] [transform:translateZ(80px)_rotateY(-4deg)] transition-transform duration-500">
-              <div className="absolute left-1/2 top-0 h-20 w-20 -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_35%_30%,#ead5bd,#bf9875_72%)] shadow-[18px_18px_45px_rgba(0,0,0,.28)]" />
-              <div className="absolute left-1/2 top-[72px] h-10 w-12 -translate-x-1/2 rounded-b-[45%] bg-[#d3af92]" />
-
-              <div className="absolute left-1/2 top-[82px] h-[55%] w-[60%] -translate-x-1/2 rounded-t-[38%] bg-[linear-gradient(115deg,#f3e8d7,#d4bf9d_45%,#f0e3ca)] shadow-[25px_28px_50px_rgba(0,0,0,.3)]" />
-
-              <div className="absolute left-[9%] top-[90px] h-40 w-10 -rotate-[16deg] rounded-full bg-[#d0aa8c] shadow-lg" />
-              <div className="absolute right-[9%] top-[90px] h-40 w-10 rotate-[16deg] rounded-full bg-[#d0aa8c] shadow-lg" />
-
-              <div className="absolute bottom-[4%] left-1/2 h-[58%] w-[94%] -translate-x-1/2 [clip-path:polygon(35%_0,65%_0,72%_13%,79%_27%,90%_56%,100%_100%,0_100%,10%_56%,21%_27%,28%_13%)] bg-[linear-gradient(107deg,#c8aa78,#f2e7d2_42%,#d3bb91_70%,#a98b5e)] shadow-[30px_38px_50px_rgba(0,0,0,.35)]" />
-
-              <div className="absolute bottom-[9%] left-1/2 h-24 w-[100%] -translate-x-1/2 [transform:translateZ(18px)]">
-                <div className="absolute left-[8%] top-1/2 h-16 w-16 -translate-y-1/2 rounded-full border border-[#e9d8ae]/60" />
-                <div className="absolute right-[8%] top-1/2 h-16 w-16 -translate-y-1/2 rounded-full border border-[#e9d8ae]/60" />
-                <div className="absolute left-1/2 top-1/2 h-px w-[72%] -translate-x-1/2 bg-[#ecd9ad]/45" />
-              </div>
-            </div>
-
-            <div className="absolute left-[10%] top-[16%] rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-[10px] uppercase tracking-[0.24em] text-white/45 backdrop-blur-md [transform:translateZ(90px)_rotateY(7deg)]">
-              Interactive silhouette
-            </div>
-
-            <div className="absolute bottom-[16%] right-[7%] rounded-2xl border border-white/10 bg-black/35 p-4 backdrop-blur-xl [transform:translateZ(110px)_rotateY(-5deg)]">
-              <p className="text-[10px] uppercase tracking-[0.22em] text-[#d2b56b]">Atelier note</p>
-              <p className="mt-2 max-w-[170px] text-sm leading-6 text-white/65">Move across the mannequin to change the light and angle.</p>
-            </div>
-          </div>
-
-          <div className="pointer-events-none absolute bottom-2 hidden md:block left-1/2 -translate-x-1/2 text-[10px] uppercase tracking-[0.35em] text-white/25">
-            Move your cursor
+            <div aria-hidden="true" className="absolute inset-0 bg-contain bg-center bg-no-repeat peer-data-[ready=true]:hidden" style={{ backgroundImage: "url(/atelier/crimson.webp)" }} />
+            <p aria-hidden="true" className="absolute inset-x-0 -bottom-8 hidden text-center text-[10px] uppercase tracking-[0.26em] text-[#e8d5ae] peer-data-[ready=true]:block">
+              ↔ &nbsp; Drag to rotate
+            </p>
           </div>
         </div>
       </div>
@@ -142,3 +81,4 @@ export default function AtelierHero() {
     </section>
   );
 }
+
