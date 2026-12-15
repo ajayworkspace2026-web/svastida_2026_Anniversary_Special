@@ -67,7 +67,7 @@ export default function AtelierHero() {
           <div className="mt-12 grid max-w-md grid-cols-3 border-t border-white/10 pt-5 text-[11px] uppercase tracking-[0.2em] text-white/40">
             <span>Curated</span>
             <span>Custom fit</span>
-            <span>AI assisted</span>
+            <span>Made to order</span>
           </div>
         </div>
 
