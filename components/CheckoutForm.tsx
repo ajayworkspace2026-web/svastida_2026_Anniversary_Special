@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { CartItem } from "@/lib/types";
 import { formatCurrency } from "@/lib/format";
 
@@ -23,6 +23,7 @@ export default function CheckoutForm({ items, total, onSuccess }: CheckoutFormPr
     pincode: "",
     customerNotes: "",
   });
+  const inFlight = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -32,6 +33,7 @@ export default function CheckoutForm({ items, total, onSuccess }: CheckoutFormPr
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (inFlight.current) return;
     setError("");
 
     if (!items.length) {
@@ -39,6 +41,7 @@ export default function CheckoutForm({ items, total, onSuccess }: CheckoutFormPr
       return;
     }
 
+    inFlight.current = true;
     setSubmitting(true);
 
     try {
@@ -65,6 +68,7 @@ export default function CheckoutForm({ items, total, onSuccess }: CheckoutFormPr
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
+      inFlight.current = false;
       setSubmitting(false);
     }
   }
