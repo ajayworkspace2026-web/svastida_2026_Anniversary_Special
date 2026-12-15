@@ -111,11 +111,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "One or more cart items are invalid." }, { status: 400 });
     }
 
-    const supabase = getServiceClient();
     const key = request.headers.get("Idempotency-Key");
     if (!key || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)) {
       return NextResponse.json({ error: "Valid checkout request key required." }, { status: 400 });
     }
+    const supabase = getServiceClient();
     const { data, error } = await supabase.rpc("checkout_atomic", {
       p_key: key,
       p_customer: {
