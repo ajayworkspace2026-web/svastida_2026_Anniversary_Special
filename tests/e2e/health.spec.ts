@@ -3,7 +3,15 @@ import { test, expect } from "@playwright/test";
 test("health endpoint responds", async ({ request }) => {
   const response = await request.get("/api/health");
   expect(response.ok()).toBeTruthy();
-  await expect(response.json()).resolves.toMatchObject({ ok: true });
+  await expect(response.json()).resolves.toMatchObject({
+    ok: true,
+    configuration: {
+      ready: expect.any(Boolean),
+      missingRequired: expect.any(Array),
+      missingOptional: expect.any(Array),
+      message: expect.any(String),
+    },
+  });
 });
 
 test("private admin login page is publicly reachable only at the custom route", async ({ page }) => {

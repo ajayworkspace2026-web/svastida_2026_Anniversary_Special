@@ -29,6 +29,7 @@ export async function GET() {
       ["collection-images", "collection_image_bytes"],
       ["ai-uploads", "ai_upload_bytes"],
       ["ai-designs", "ai_output_bytes"],
+      ["about-images", "about_image_bytes"],
     ] as const;
 
     let total = 0;
