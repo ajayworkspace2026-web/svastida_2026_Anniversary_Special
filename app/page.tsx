@@ -44,8 +44,8 @@ export default async function HomePage() {
               </div>
             ) : (
               <div className="mt-12 border border-dashed border-black/15 p-12 text-center">
-                <p className="display-font text-3xl">Collections are waiting for their first upload.</p>
-                <p className="mt-2 text-sm text-black/45">Add collections from the admin panel and they will appear here automatically.</p>
+                <p className="display-font text-3xl">Our next collection is in the making.</p>
+                <p className="mt-2 text-sm text-black/45">Explore custom tailoring while we prepare the next edit.</p>
               </div>
             )}
           </div>
@@ -73,9 +73,9 @@ export default async function HomePage() {
               </div>
             ) : (
               <div className="mt-12 border border-dashed border-black/15 p-12 text-center">
-                <p className="display-font text-3xl">Your first collection is almost here.</p>
+                <p className="display-font text-3xl">More pieces are coming soon.</p>
                 <p className="mt-2 text-sm text-black/45">
-                  Products added from the admin panel will appear here automatically.
+                  Contact our atelier for a personal enquiry.
                 </p>
               </div>
             )}
@@ -88,7 +88,7 @@ export default async function HomePage() {
               <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[var(--gold)]">
                 Custom tailoring
               </p>
-              <h2 className="mt-4 text-6xl leading-[0.88]">
+              <h2 className="mt-4 text-4xl leading-[0.95] md:text-6xl">
                 Bring your fabric.
                 <br />
                 We&apos;ll explore the possibilities.
