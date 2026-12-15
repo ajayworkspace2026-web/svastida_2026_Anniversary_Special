@@ -24,6 +24,7 @@ export default function CheckoutForm({ items, total, onSuccess }: CheckoutFormPr
     customerNotes: "",
   });
   const inFlight = useRef(false);
+  const attempt = useRef<{ body: string; key: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -45,10 +46,12 @@ export default function CheckoutForm({ items, total, onSuccess }: CheckoutFormPr
     setSubmitting(true);
 
     try {
+      const body = JSON.stringify({ customer: form, items });
+      if (attempt.current?.body !== body) attempt.current = { body, key: crypto.randomUUID() };
       const response = await fetch("/api/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ customer: form, items }),
+        headers: { "Content-Type": "application/json", "Idempotency-Key": attempt.current.key },
+        body,
       });
 
       const result = (await response.json()) as {
