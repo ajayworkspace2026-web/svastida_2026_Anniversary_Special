@@ -86,7 +86,7 @@ export default async function HomePage() {
           <div className="mx-auto grid max-w-7xl gap-10 md:grid-cols-2 md:items-center">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[var(--gold)]">
-                AI fashion designer
+                Custom tailoring
               </p>
               <h2 className="mt-4 text-6xl leading-[0.88]">
                 Bring your fabric.
@@ -94,14 +94,13 @@ export default async function HomePage() {
                 We&apos;ll explore the possibilities.
               </h2>
               <p className="mt-6 max-w-xl text-sm leading-7 text-black/55">
-                Upload a clear photo of your fabric, choose a dress direction, and generate
-                several visual concepts before speaking with the brand.
+                Discuss your fabric, preferred dress style and measurements with Svastida before requesting a quote.
               </p>
               <Link
                 href="/customise"
                 className="mt-8 inline-flex rounded-full bg-black px-7 py-3.5 text-sm font-semibold text-white transition hover:-translate-y-0.5"
               >
-                Start designing
+                Explore custom tailoring
               </Link>
             </div>
             <div className="aspect-square border border-black/10 bg-white p-5">
