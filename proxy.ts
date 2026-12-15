@@ -9,7 +9,14 @@ export async function proxy(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  if (!url || !publishableKey) return response;
+  const path = request.nextUrl.pathname;
+  const protectedAdmin = path.startsWith("/sree/") && path !== "/sree/";
+  const deny = () => {
+    const redirect = NextResponse.redirect(new URL("/sree", request.url));
+    response.cookies.getAll().forEach(cookie => redirect.cookies.set(cookie));
+    return redirect;
+  };
+  if (!url || !publishableKey) return protectedAdmin ? deny() : response;
 
   const supabase = createServerClient(url, publishableKey, {
     cookies: {
@@ -24,7 +31,15 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  await supabase.auth.getClaims();
+  if (protectedAdmin) {
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error || !user) return deny();
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles").select("role").eq("id", user.id).single();
+    if (profileError || profile?.role !== "admin") return deny();
+  } else {
+    await supabase.auth.getClaims();
+  }
   return response;
 }
 

@@ -111,116 +111,28 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "One or more cart items are invalid." }, { status: 400 });
     }
 
+    const key = request.headers.get("Idempotency-Key");
+    if (!key || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)) {
+      return NextResponse.json({ error: "Valid checkout request key required." }, { status: 400 });
+    }
     const supabase = getServiceClient();
-    const productIds = [...new Set(
-      normalized
-        .filter((item) => !item.productId.startsWith("ai:"))
-        .map((item) => item.productId),
-    )];
-
-    let products: Array<{
-      id: string;
-      slug: string;
-      name: string;
-      price: number;
-      sale_price: number | null;
-      status: string;
-      sizes: string[];
-    }> = [];
-
-    if (productIds.length) {
-      const { data, error: productError } = await supabase
-        .from("products")
-        .select("id,slug,name,price,sale_price,status,sizes")
-        .in("id", productIds)
-        .eq("status", "active");
-
-      if (productError || !data || data.length !== productIds.length) {
-        return NextResponse.json({ error: "One or more products are unavailable." }, { status: 409 });
-      }
-
-      products = data;
-    }
-
-    const byId = new Map(products.map((product) => [product.id, product]));
-
-    const orderItems = normalized.map((item) => {
-      const product = byId.get(item.productId);
-      if (!product) throw new Error("A selected product is no longer available.");
-      const unitPrice = Number(product.sale_price ?? product.price);
-
-      if (Array.isArray(product.sizes) && product.sizes.length > 0) {
-        if (!item.size) throw new Error(`Please select a size for ${product.name}.`);
-        if (!product.sizes.includes(item.size)) throw new Error(`Size ${item.size} is unavailable for ${product.name}.`);
-      }
-
-      return {
-        product_id: product.id,
-        product_name: product.name,
-        product_slug: product.slug,
-        unit_price: unitPrice,
-        quantity: item.quantity,
-        size_label: item.size,
-        measurements: item.measurements,
-        ai_design_url: null,
-      };
+    const { data, error } = await supabase.rpc("checkout_atomic", {
+      p_key: key,
+      p_customer: {
+        name: clean(customer.name,120), phone: clean(customer.phone,30),
+        whatsapp_phone: clean(customer.whatsappPhone,30), email: clean(customer.email,180) || null,
+        address_line_1: clean(customer.addressLine1,250), address_line_2: clean(customer.addressLine2,250) || null,
+        city: clean(customer.city,100), state: clean(customer.state,100), pincode: clean(customer.pincode,20),
+        customer_notes: clean(customer.customerNotes,1000) || null,
+      },
+      p_items: normalized,
     });
-
-    const subtotal = orderItems.reduce((sum, item) => sum + item.unit_price * item.quantity, 0);
-
-    const { data: customerRow, error: customerError } = await supabase
-      .from("customers")
-      .insert({
-        name: clean(customer.name, 120),
-        phone: clean(customer.phone, 30),
-        whatsapp_phone: clean(customer.whatsappPhone, 30),
-        email: clean(customer.email, 180) || null,
-        address_line_1: clean(customer.addressLine1, 250),
-        address_line_2: clean(customer.addressLine2, 250) || null,
-        city: clean(customer.city, 100),
-        state: clean(customer.state, 100),
-        pincode: clean(customer.pincode, 20),
-      })
-      .select("id")
-      .single();
-
-    if (customerError || !customerRow) throw new Error("Could not save customer information.");
-
-    const { data: order, error: orderError } = await supabase
-      .from("orders")
-      .insert({
-        order_number: "",
-        customer_id: customerRow.id,
-        customer_name: clean(customer.name, 120),
-        phone: clean(customer.phone, 30),
-        whatsapp_phone: clean(customer.whatsappPhone, 30),
-        email: clean(customer.email, 180) || null,
-        address_line_1: clean(customer.addressLine1, 250),
-        address_line_2: clean(customer.addressLine2, 250) || null,
-        city: clean(customer.city, 100),
-        state: clean(customer.state, 100),
-        pincode: clean(customer.pincode, 20),
-        customer_notes: clean(customer.customerNotes, 1000) || null,
-        subtotal,
-        total: subtotal,
-      })
-      .select("id,order_number")
-      .single();
-
-    if (orderError || !order) {
-      await supabase.from("customers").delete().eq("id", customerRow.id);
-      throw new Error("Could not create your order.");
-    }
-
-    const { error: itemError } = await supabase
-      .from("order_items")
-      .insert(orderItems.map((item) => ({ order_id: order.id, ...item })));
-
-    if (itemError) {
-      await supabase.from("orders").delete().eq("id", order.id);
-      await supabase.from("customers").delete().eq("id", customerRow.id);
-      throw new Error("Could not save order items.");
-    }
+    if (error || !data) throw new Error("Checkout unavailable.");
+    if (data.status === "limited") return NextResponse.json({ error: "Too many enquiries. Try again later." }, { status: 429 });
+    if (data.status !== "ok") return NextResponse.json({ error: "Checkout request conflicts or items unavailable." }, { status: 409 });
+    const order = data as { id: string; order_number: string; replayed: boolean; total: number; items: Array<{ product_name: string; size_label: string | null; quantity: number; unit_price: number; measurements: Record<string,string>; ai_design_url: string | null }> };
+    const orderItems = order.items;
+    const subtotal = Number(order.total);
 
     const { data: settings } = await supabase
       .from("site_settings")
@@ -258,7 +170,7 @@ export async function POST(request: Request) {
     );
     const whatsappUrl = buildClickToChatUrl(adminWhatsapp, message);
 
-    if (adminWhatsapp && process.env.WHATSAPP_ACCESS_TOKEN) {
+    if (!order.replayed && adminWhatsapp && process.env.WHATSAPP_ACCESS_TOKEN) {
       const apiResult = await sendWhatsAppCloudText(adminWhatsapp, message);
       if (apiResult.sent) {
         await supabase
@@ -278,7 +190,7 @@ export async function POST(request: Request) {
     }
 
     const sheetWebhook = process.env.GOOGLE_SHEETS_WEBHOOK_URL;
-    if (sheetWebhook) {
+    if (!order.replayed && sheetWebhook) {
       try {
         const sheetResponse = await fetch(sheetWebhook, {
           method: "POST",

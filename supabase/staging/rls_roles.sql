@@ -1,0 +1,12 @@
+begin;
+insert into auth.users(id,email) values ('11111111-1111-4111-8111-111111111112','customer@example.invalid'),('11111111-1111-4111-8111-111111111113','admin@example.invalid');
+insert into public.profiles(id,role) values ('11111111-1111-4111-8111-111111111112','customer'),('11111111-1111-4111-8111-111111111113','admin') on conflict(id) do update set role=excluded.role;
+insert into public.customers(name,phone) values ('Synthetic RLS','0000000002');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111112',true);
+do $$begin if exists(select 1 from public.customers where phone='0000000002') then raise exception 'customer access leak'; end if; update public.profiles set role='admin' where id=auth.uid(); if exists(select 1 from public.profiles where id=auth.uid() and role='admin') then raise exception 'role escalation'; end if; end$$;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111113',true);
+do $$begin if not exists(select 1 from public.customers where phone='0000000002') then raise exception 'admin access failed'; end if; end$$;
+reset role;
+select 'customer isolation, escalation denial and admin access passed' as result;
+rollback;
