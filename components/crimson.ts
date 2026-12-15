@@ -1,7 +1,7 @@
 // Renderer for the bundled single-mesh GLB, with float attributes and ushort indices.
 export async function mountCrimson(canvas: HTMLCanvasElement, signal: AbortSignal) {
   const gl = canvas.getContext("webgl2", { alpha: true, antialias: true });
-  if (!gl) return;
+
   const response = await fetch("/atelier/crimson.glb", {signal});
   if (!response.ok) return;
   const file = await response.arrayBuffer();
@@ -13,73 +13,89 @@ export async function mountCrimson(canvas: HTMLCanvasElement, signal: AbortSigna
   }
   const bitmap = await createImageBitmap(new Blob([bytes(4)],{type:"image/jpeg"}));
   if (signal.aborted) { bitmap.close(); return; }
-  const program = gl.createProgram()!;
-  for (const [type,source] of [
-    [gl.VERTEX_SHADER, `#version 300 es
-    layout(location=0) in vec3 pos;
-    layout(location=1) in vec3 normal;
-    layout(location=2) in vec2 uv;
-    uniform vec2 scale;
-    uniform float angle;
-    out vec2 tex;
-    out float light;
-    void main(){
-      float c=cos(angle),s=sin(angle);
-      mat3 rot=mat3(c,0.,-s,0.,1.,0.,s,0.,c);
-      vec3 p=rot*pos;
-      gl_Position=vec4(p.xy*scale,-p.z,1.);
-      tex=uv;
-      light=.79+.24*max(0.,dot(rot*normal,normalize(vec3(-.32,.4,1.))));
-    }`],
-    [gl.FRAGMENT_SHADER, `#version 300 es
-    precision mediump float;
-    uniform sampler2D fabric;
-    in vec2 tex;
-    in float light;
-    out vec4 color;
-    void main(){color=vec4(texture(fabric,tex).rgb*light,1.);}`]
-  ] as const) {
-    const shader = gl.createShader(type)!;
-    gl.shaderSource(shader,source);
-    gl.compileShader(shader);
-    gl.attachShader(program,shader);
-    gl.deleteShader(shader);
-  }
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program,gl.LINK_STATUS)) {bitmap.close();gl.deleteProgram(program);return;}
-  gl.useProgram(program);
-  const buffers=[3,3,2,0].map((width,i)=>{
-    const buffer=gl.createBuffer();
-    const target=width?gl.ARRAY_BUFFER:gl.ELEMENT_ARRAY_BUFFER;
-    gl.bindBuffer(target,buffer);
-    gl.bufferData(target,bytes(i),gl.STATIC_DRAW);
-    if(width){
-      gl.enableVertexAttribArray(i);
-      gl.vertexAttribPointer(i,width,gl.FLOAT,false,0,0);
+  let render: (angle:number) => void;
+  if (!gl) {
+    render = softwareViewer(canvas,bytes,bitmap);
+  } else {
+    const program = gl.createProgram()!;
+    for (const [type,source] of [
+      [gl.VERTEX_SHADER, `#version 300 es
+      layout(location=0) in vec3 pos;
+      layout(location=1) in vec3 normal;
+      layout(location=2) in vec2 uv;
+      uniform vec2 scale;
+      uniform float angle;
+      out vec2 tex;
+      out float light;
+      void main(){
+        float c=cos(angle),s=sin(angle);
+        mat3 rot=mat3(c,0.,-s,0.,1.,0.,s,0.,c);
+        vec3 p=rot*pos;
+        gl_Position=vec4(p.xy*scale,-p.z,1.);
+        tex=uv;
+        light=.79+.24*max(0.,dot(rot*normal,normalize(vec3(-.32,.4,1.))));
+      }`],
+      [gl.FRAGMENT_SHADER, `#version 300 es
+      precision mediump float;
+      uniform sampler2D fabric;
+      in vec2 tex;
+      in float light;
+      out vec4 color;
+      void main(){color=vec4(texture(fabric,tex).rgb*light,1.);}`]
+    ] as const) {
+      const shader = gl.createShader(type)!;
+      gl.shaderSource(shader,source);
+      gl.compileShader(shader);
+      gl.attachShader(program,shader);
+      gl.deleteShader(shader);
     }
-    return buffer;
-  });
-  const texture=gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D,texture);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bitmap);
-  bitmap.close();
-  gl.generateMipmap(gl.TEXTURE_2D);
-  gl.enable(gl.DEPTH_TEST);
-  const angle=gl.getUniformLocation(program,"angle");
-  const scale=gl.getUniformLocation(program,"scale");
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program,gl.LINK_STATUS)) {bitmap.close();gl.deleteProgram(program);return;}
+    gl.useProgram(program);
+    const buffers=[3,3,2,0].map((width,i)=>{
+      const buffer=gl.createBuffer();
+      const target=width?gl.ARRAY_BUFFER:gl.ELEMENT_ARRAY_BUFFER;
+      gl.bindBuffer(target,buffer);
+      gl.bufferData(target,bytes(i),gl.STATIC_DRAW);
+      if(width){
+        gl.enableVertexAttribArray(i);
+        gl.vertexAttribPointer(i,width,gl.FLOAT,false,0,0);
+      }
+      return buffer;
+    });
+    const texture=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bitmap);
+    bitmap.close();
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.enable(gl.DEPTH_TEST);
+    const angle=gl.getUniformLocation(program,"angle");
+    const scale=gl.getUniformLocation(program,"scale");
+  
+    render=(rotation:number)=>{
+      const ratio=Math.min(devicePixelRatio,2);
+      const w=Math.round(canvas.clientWidth*ratio), h=Math.round(canvas.clientHeight*ratio);
+      if(!w||!h)return;
+      if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+      gl.viewport(0,0,w,h);
+      const fit=Math.min(1.23*h,1.61*w);
+      gl.uniform2f(scale,fit/w,fit/h);
+      gl.uniform1f(angle,rotation);
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.drawElements(gl.TRIANGLES,model.accessors[3].count,gl.UNSIGNED_SHORT,0);
+    };
+    signal.addEventListener("abort",()=>{
+    buffers.forEach(buffer=>gl.deleteBuffer(buffer));
+    gl.deleteTexture(texture);
+    gl.deleteProgram(program);
+    },{once:true});
+  }
   let rotation=0;
-  const draw=()=>{
-    const ratio=Math.min(devicePixelRatio,2);
-    const w=Math.round(canvas.clientWidth*ratio), h=Math.round(canvas.clientHeight*ratio);
-    if(!w||!h)return;
-    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-    gl.viewport(0,0,w,h);
-    const fit=Math.min(1.23*h,1.61*w);
-    gl.uniform2f(scale,fit/w,fit/h);
-    gl.uniform1f(angle,rotation);
-    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    gl.drawElements(gl.TRIANGLES,model.accessors[3].count,gl.UNSIGNED_SHORT,0);
-  };
+  let frame=0;
+  function draw(){
+    cancelAnimationFrame(frame);
+    frame=requestAnimationFrame(()=>render(rotation));
+  }
   const resize=new ResizeObserver(draw);
   resize.observe(canvas);
   let start=0;
@@ -103,11 +119,70 @@ export async function mountCrimson(canvas: HTMLCanvasElement, signal: AbortSigna
   canvas.addEventListener("webglcontextlost",()=>delete canvas.dataset.ready,{signal});
   signal.addEventListener("abort",()=>{
     resize.disconnect();
-    buffers.forEach(buffer=>gl.deleteBuffer(buffer));
-    gl.deleteTexture(texture);
-    gl.deleteProgram(program);
+    cancelAnimationFrame(frame);
     delete canvas.dataset.ready;
   },{once:true});
-  draw();
+  render(rotation);
   canvas.dataset.ready="true";
+}
+
+// Rasterize the same mesh on demand on devices without WebGL2.
+function softwareViewer(canvas: HTMLCanvasElement, bytes: (i: number) => Uint8Array, bitmap: ImageBitmap) {
+  const ctx = canvas.getContext("2d")!;
+  const source = document.createElement("canvas");
+  source.width = bitmap.width;
+  source.height = bitmap.height;
+  const paint = source.getContext("2d")!;
+  paint.drawImage(bitmap,0,0);
+  const pixels = paint.getImageData(0,0,source.width,source.height).data;
+  bitmap.close();
+  const floats = (i:number) => new Float32Array(bytes(i).slice().buffer);
+  const pos = floats(0), normals = floats(1), uv = floats(2);
+  const faces = new Uint16Array(bytes(3).slice().buffer);
+  const points = new Float32Array(pos.length);
+  const light = new Float32Array(pos.length/3);
+  return (angle:number) => {
+    const ratio=Math.min(devicePixelRatio,850/canvas.clientHeight,850/canvas.clientWidth);
+    const w=Math.round(canvas.clientWidth*ratio), h=Math.round(canvas.clientHeight*ratio);
+    if(!w||!h)return;
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+    const frame=ctx.createImageData(w,h), out=frame.data;
+    const depth=new Float32Array(w*h).fill(-2);
+    const scale=Math.min(.615*h,.805*w);
+    const c=Math.cos(angle),s=Math.sin(angle);
+    for(let i=0;i<pos.length;i+=3){
+      points[i]=w/2+scale*(c*pos[i]+s*pos[i+2]);
+      points[i+1]=h/2-scale*pos[i+1];
+      points[i+2]=c*pos[i+2]-s*pos[i];
+      light[i/3]=.79+.24*Math.max(0,(-.28*c-.89*s)*normals[i]+.36*normals[i+1]+(.89*c-.28*s)*normals[i+2]);
+    }
+    for(let i=0;i<faces.length;i+=3){
+      const a=faces[i],b=faces[i+1],d=faces[i+2];
+      const x=points[a*3],y=points[a*3+1];
+      const bx=points[b*3],by=points[b*3+1],dx=points[d*3],dy=points[d*3+1];
+      const det=(bx-x)*(dy-y)-(by-y)*(dx-x);
+      if(Math.abs(det)<.0001)continue;
+      const right=Math.floor(Math.max(x,bx,dx)),bottom=Math.floor(Math.max(y,by,dy));
+      const left=Math.ceil(Math.min(x,bx,dx));
+      for(let row=Math.ceil(Math.min(y,by,dy));row<=bottom;row++){
+        for(let col=left;col<=right;col++){
+          const v=((col-x)*(dy-y)-(row-y)*(dx-x))/det;
+          const t=((row-y)*(bx-x)-(col-x)*(by-y))/det;
+          const u=1-v-t;
+          if(u<0||v<0||t<0)continue;
+          const index=row*w+col;
+          const z=u*points[3*a+2]+v*points[3*b+2]+t*points[3*d+2];
+          if(z<depth[index])continue;
+          depth[index]=z;
+          const tx=Math.floor(source.width*(u*uv[2*a]+v*uv[2*b]+t*uv[2*d]));
+          const ty=Math.floor(source.height*(u*uv[2*a+1]+v*uv[2*b+1]+t*uv[2*d+1]));
+          const p=4*(ty*source.width+tx);
+          const shade=u*light[a]+v*light[b]+t*light[d];
+          for(let channel=0;channel<3;channel++)out[4*index+channel]=pixels[p+channel]*shade;
+          out[4*index+3]=255;
+        }
+      }
+    }
+    ctx.putImageData(frame,0,0);
+  };
 }
