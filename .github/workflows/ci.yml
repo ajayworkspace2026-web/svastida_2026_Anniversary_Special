@@ -25,6 +25,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Generate lockfile for legacy repository
+        run: npm install --package-lock-only --ignore-scripts
+
       - name: Install dependencies
         run: npm ci
 
