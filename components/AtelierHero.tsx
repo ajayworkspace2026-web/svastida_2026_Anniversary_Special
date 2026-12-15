@@ -8,7 +8,7 @@ export default function AtelierHero() {
 
   function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
     const stage = stageRef.current;
-    if (!stage) return;
+    if (!stage || event.pointerType !== "mouse" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const rect = stage.getBoundingClientRect();
     const x = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
     const y = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
@@ -39,7 +39,7 @@ export default function AtelierHero() {
           <p className="animate-fade-up text-xs font-semibold uppercase tracking-[0.35em] text-[#d2b56b]">
             Fashion in your hands
           </p>
-          <h1 className="animate-fade-up-delay-1 mt-5 text-7xl leading-[0.82] tracking-[-0.04em] sm:text-8xl md:text-[7.2rem]">
+          <h1 className="animate-fade-up-delay-1 mt-5 text-[clamp(3rem,10vw,7.2rem)] leading-[0.9] tracking-[-0.04em] break-words">
             Wear the
             <br />
             <span className="text-[#e8d5ae]">extraordinary.</span>
@@ -75,7 +75,7 @@ export default function AtelierHero() {
           ref={stageRef}
           onPointerMove={handlePointerMove}
           onPointerLeave={resetPointer}
-          className="relative mt-8 h-[58vh] min-h-[480px] [perspective:1200px] md:mt-0 md:h-[76vh]"
+          className="relative mt-8 h-[58vh] min-h-[320px] md:min-h-[480px] [perspective:1200px] md:mt-0 md:h-[76vh]"
           style={
             {
               "--rotate-y": "0",
@@ -132,7 +132,7 @@ export default function AtelierHero() {
             </div>
           </div>
 
-          <div className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 text-[10px] uppercase tracking-[0.35em] text-white/25">
+          <div className="pointer-events-none absolute bottom-2 hidden md:block left-1/2 -translate-x-1/2 text-[10px] uppercase tracking-[0.35em] text-white/25">
             Move your cursor
           </div>
         </div>

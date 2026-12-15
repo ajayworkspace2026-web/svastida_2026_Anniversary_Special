@@ -11,7 +11,7 @@ type AdminLoginFormProps = {
 
 export default function AdminLoginForm({ adminId, adminEmail }: AdminLoginFormProps) {
   const router = useRouter();
-  const [loginId, setLoginId] = useState(adminId);
+  const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -39,7 +39,7 @@ export default function AdminLoginForm({ adminId, adminEmail }: AdminLoginFormPr
       });
 
       if (signInError) {
-        setError(signInError.message || "Invalid admin credentials.");
+        setError("Unable to sign in. Check your credentials and try again.");
         return;
       }
 
@@ -57,7 +57,7 @@ export default function AdminLoginForm({ adminId, adminEmail }: AdminLoginFormPr
 
       if (profileError) {
         await supabase.auth.signOut();
-        setError(profileError.message || "Could not verify admin access.");
+        setError("Could not verify admin access. Please try again.");
         return;
       }
 
@@ -69,22 +69,23 @@ export default function AdminLoginForm({ adminId, adminEmail }: AdminLoginFormPr
 
       router.replace("/sree/dashboard");
       router.refresh();
-    } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "Unable to sign in.";
-      setError(message);
+    } catch {
+      setError("Unable to sign in. Please try again.");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <form onSubmit={submit} className="space-y-5">
+    <form onSubmit={submit} className="space-y-5" aria-busy={busy}>
       <label className="block text-sm">
         Admin ID
         <input
           type="text"
           required
           autoComplete="username"
+          placeholder="Enter admin ID or email"
+          disabled={busy}
           value={loginId}
           onChange={(event) => setLoginId(event.target.value)}
           className="mt-2 w-full rounded-xl border border-black/15 px-4 py-3 outline-none focus:border-black"
@@ -96,6 +97,7 @@ export default function AdminLoginForm({ adminId, adminEmail }: AdminLoginFormPr
           type="password"
           required
           autoComplete="current-password"
+          disabled={busy}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           className="mt-2 w-full rounded-xl border border-black/15 px-4 py-3 outline-none focus:border-black"

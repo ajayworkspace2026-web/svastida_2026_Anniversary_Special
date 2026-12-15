@@ -6,7 +6,7 @@ export default function ProductCard({ product }: { product: ProductListItem }) {
   const effectivePrice = product.sale_price ?? product.price;
 
   return (
-    <article className="group">
+    <article className="group premium-product">
       <Link href={`/product/${product.slug}`} className="block overflow-hidden bg-[#f5f3ee]">
         {product.image_url ? (
           <img
@@ -21,13 +21,13 @@ export default function ProductCard({ product }: { product: ProductListItem }) {
           </div>
         )}
       </Link>
-      <div className="pt-4">
+      <div className="px-2 pb-3 pt-4">
         <div className="flex items-start justify-between gap-4">
           <div>
             <Link href={`/product/${product.slug}`} className="text-lg font-medium hover:text-[var(--gold)]">
               {product.name}
             </Link>
-            <p className="mt-1 text-xs uppercase tracking-[0.18em] text-black/45">
+            <p className="mt-1 text-xs uppercase tracking-[0.18em] text-black/65">
               {product.custom_fit ? "Custom fit available" : "Available for enquiry"}
             </p>
           </div>
@@ -35,7 +35,7 @@ export default function ProductCard({ product }: { product: ProductListItem }) {
             {product.sale_price ? (
               <>
                 <div className="text-[var(--gold)]">{formatCurrency(effectivePrice)}</div>
-                <div className="text-xs text-black/35 line-through">{formatCurrency(product.price)}</div>
+                <div className="text-xs text-black/60 line-through">{formatCurrency(product.price)}</div>
               </>
             ) : (
               formatCurrency(effectivePrice)
