@@ -5,7 +5,6 @@ import { Cormorant_Garamond, DM_Sans } from "next/font/google";
 const displayFont = Cormorant_Garamond({ subsets: ["latin"], variable: "--font-display-local" });
 const bodyFont = DM_Sans({ subsets: ["latin"], variable: "--font-body-local" });
 import { CartProvider } from "@/components/cart/CartProvider";
-import TailorAssistant from "@/components/TailorAssistant";
 import CyberSafetyNotice from "@/components/CyberSafetyNotice";
 
 export const metadata: Metadata = {
@@ -30,7 +29,6 @@ export default function RootLayout({
       <body className={`${displayFont.variable} ${bodyFont.variable}`}>
         <CartProvider>
           {children}
-          <TailorAssistant aiConfigured={Boolean(process.env.GEMINI_API_KEY)} />
           <CyberSafetyNotice />
         </CartProvider>
       </body>
