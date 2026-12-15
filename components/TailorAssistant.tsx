@@ -83,7 +83,7 @@ export default function TailorAssistant({ aiConfigured = true }: { aiConfigured?
       {open ? (
         <aside
           aria-label="Tailor fashion assistant"
-          className="fixed bottom-20 right-5 z-50 flex w-[min(92vw,390px)] flex-col overflow-hidden rounded-3xl border border-black/10 bg-white shadow-2xl"
+          className="fixed bottom-[5.5rem] right-3 z-[60] flex max-h-[min(78dvh,36rem)] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-3xl border border-black/10 bg-white shadow-2xl sm:bottom-20 sm:right-5 sm:w-[min(92vw,390px)]"
         >
           <div className="border-b border-black/10 bg-black px-5 py-4 text-white">
             <div className="flex items-center justify-between gap-3">
@@ -105,7 +105,7 @@ export default function TailorAssistant({ aiConfigured = true }: { aiConfigured?
             </p>
           </div>
 
-          <div className="max-h-96 space-y-3 overflow-y-auto p-4">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
             {messages.map((message, index) => (
               <div
                 key={index}
