@@ -46,7 +46,11 @@ function validPhone(value: string) {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as RequestBody;
+    const raw = await request.text();
+    if (Buffer.byteLength(raw, "utf8") > 65536) return NextResponse.json({ error: "Order request is too large." }, { status: 413 });
+    let body: RequestBody;
+    try { body = JSON.parse(raw); } catch { return NextResponse.json({ error: "Invalid JSON." }, { status: 400 }); }
+    if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid order request." }, { status: 400 });
     const customer = body.customer;
     const items = Array.isArray(body.items) ? body.items : [];
 
@@ -70,6 +74,10 @@ export async function POST(request: Request) {
 
     if (!validPhone(clean(customer.phone)) || !validPhone(clean(customer.whatsappPhone))) {
       return NextResponse.json({ error: "Please enter valid phone numbers." }, { status: 400 });
+    }
+
+    if (items.some((item) => !item || typeof item !== "object" || typeof item.productId !== "string" || item.productId.startsWith("ai:") || item.aiDesignUrl || (item.measurements != null && (typeof item.measurements !== "object" || Array.isArray(item.measurements) || Object.keys(item.measurements).length > 20 || Object.entries(item.measurements).some(([key, value]) => key.length > 60 || typeof value !== "string" || value.length > 120))))) {
+      return NextResponse.json({ error: "Invalid cart item or retired AI design." }, { status: 400 });
     }
 
     const normalized = items.map((item) => ({
@@ -118,25 +126,6 @@ export async function POST(request: Request) {
     const byId = new Map(products.map((product) => [product.id, product]));
 
     const orderItems = normalized.map((item) => {
-      const isAiDesign = item.productId.startsWith("ai:");
-      if (isAiDesign) {
-        const aiUrl = item.aiDesignUrl ?? "";
-        const configuredUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-        if (!configuredUrl || !aiUrl.startsWith(`${configuredUrl}/storage/v1/object/public/ai-designs/`)) {
-          throw new Error("The selected AI design is invalid.");
-        }
-        return {
-          product_id: null,
-          product_name: "Custom AI Design Enquiry",
-          product_slug: "ai-custom-design",
-          unit_price: 0,
-          quantity: 1,
-          size_label: item.size,
-          measurements: item.measurements,
-          ai_design_url: aiUrl,
-        };
-      }
-
       const product = byId.get(item.productId);
       if (!product) throw new Error("A selected product is no longer available.");
       const unitPrice = Number(product.sale_price ?? product.price);
@@ -154,7 +143,7 @@ export async function POST(request: Request) {
         quantity: item.quantity,
         size_label: item.size,
         measurements: item.measurements,
-        ai_design_url: item.aiDesignUrl,
+        ai_design_url: null,
       };
     });
 
@@ -220,9 +209,6 @@ export async function POST(request: Request) {
       .eq("id", true)
       .single();
 
-    const whatsappNumber = String(
-      settings?.whatsapp_admin_number ?? process.env.WHATSAPP_ADMIN_NUMBER ?? "",
-    ).replace(/\D/g, "");
     const message = buildOrderMessage({
       brandName: settings?.brand_name ?? "Svastida",
       orderNumber: order.order_number,
@@ -277,6 +263,7 @@ export async function POST(request: Request) {
       try {
         const sheetResponse = await fetch(sheetWebhook, {
           method: "POST",
+          signal: AbortSignal.timeout(8000),
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             token: process.env.GOOGLE_SHEETS_WEBHOOK_SECRET ?? "",
@@ -311,9 +298,9 @@ export async function POST(request: Request) {
       orderNumber: order.order_number,
       whatsappUrl,
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unable to place the order." },
+      { error: "Unable to place the order." },
       { status: 500 },
     );
   }
