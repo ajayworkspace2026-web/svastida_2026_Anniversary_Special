@@ -41,13 +41,32 @@ function clean(value: unknown, max = 500) {
 }
 
 function validPhone(value: string) {
-  return /^[0-9+()\-\s]{8,20}$/.test(value);
+  return /^[0-9+()\-\s]{8,20}$/.test(value) && /^\d{8,15}$/.test(value.replace(/\D/g, ""));
 }
 
 export async function POST(request: Request) {
   try {
-    const raw = await request.text();
-    if (Buffer.byteLength(raw, "utf8") > 65536) return NextResponse.json({ error: "Order request is too large." }, { status: 413 });
+    const reader = request.body?.getReader();
+    const decoder = new TextDecoder();
+    let raw = "";
+    let bytes = 0;
+    if (reader) {
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          bytes += value.byteLength;
+          if (bytes > 65536) {
+            await reader.cancel();
+            return NextResponse.json({ error: "Order request is too large." }, { status: 413 });
+          }
+          raw += decoder.decode(value, { stream: true });
+        }
+        raw += decoder.decode();
+      } finally {
+        reader.releaseLock();
+      }
+    }
     let body: RequestBody;
     try { body = JSON.parse(raw); } catch { return NextResponse.json({ error: "Invalid JSON." }, { status: 400 }); }
     if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid order request." }, { status: 400 });
@@ -68,7 +87,7 @@ export async function POST(request: Request) {
       customer.pincode,
     ];
 
-    if (required.some((value) => !clean(value))) {
+    if (required.some((value) => typeof value !== "string" || !clean(value))) {
       return NextResponse.json({ error: "Please complete all required customer details." }, { status: 400 });
     }
 
