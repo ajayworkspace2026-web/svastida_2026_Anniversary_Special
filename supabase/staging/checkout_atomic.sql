@@ -41,6 +41,11 @@ begin
     return jsonb_build_object('status','ok','replayed',true,'id',o.id,'order_number',o.order_number,'items',lines,'total',o.total);
   end if;
   insert into public.checkout_rate_windows(subject,window_start,attempts)
+  values ('global',date_trunc('minute',now()),1)
+  on conflict(subject,window_start) do update set attempts=least(public.checkout_rate_windows.attempts+1,61)
+  returning attempts into attempts_count;
+  if attempts_count > 60 then return jsonb_build_object('status','limited'); end if;
+  insert into public.checkout_rate_windows(subject,window_start,attempts)
   values (regexp_replace(p_customer->>'phone','[^0-9]','','g'),date_trunc('hour',now()),1)
   on conflict(subject,window_start) do update set attempts=public.checkout_rate_windows.attempts+1
   returning attempts into attempts_count;
