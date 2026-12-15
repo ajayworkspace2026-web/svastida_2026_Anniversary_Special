@@ -86,7 +86,7 @@ Before client handoff, deploy the latest `main` commit to an externally accessib
 15. HTTP 4xx/5xx monitoring
 16. Metadata, robots, sitemap, favicon and final logo
 
-## Current data verification
+## Historical data verification (2026-10-10)
 
 - Active collections: 1
 - Active products: 1
@@ -94,3 +94,7 @@ Before client handoff, deploy the latest `main` commit to an externally accessib
 - Orders: 0
 - AI generations: 0
 - Site settings rows: 1
+
+## 2026-12-15 follow-up (in progress)
+
+AI features are deferred; online payments are deferred. Historical AI test results are not current release acceptance criteria. Full regression and security checks remain pending. Leaked password protection remains an open historical warning until verified in Supabase.

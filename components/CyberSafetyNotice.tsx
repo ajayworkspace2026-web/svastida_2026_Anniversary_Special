@@ -25,7 +25,7 @@ export default function CyberSafetyNotice() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="cyber-safety-title"
-        className="w-full max-w-lg rounded-3xl bg-white p-7 shadow-2xl md:p-9"
+        className="max-h-[calc(100dvh-2.5rem)] overflow-y-auto w-full max-w-lg rounded-3xl bg-white p-7 shadow-2xl md:p-9"
       >
         <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[var(--gold)]">Cyber safety notice</p>
         <h2 id="cyber-safety-title" className="mt-3 text-4xl leading-none">Stay safe while shopping online.</h2>

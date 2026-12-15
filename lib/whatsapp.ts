@@ -97,7 +97,9 @@ export async function sendWhatsAppCloudText(
 
   const endpoint = `https://graph.facebook.com/${version}/${phoneNumberId}/messages`;
 
+  try {
   const response = await fetch(endpoint, {
+    signal: AbortSignal.timeout(8000),
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -124,7 +126,11 @@ export async function sendWhatsAppCloudText(
   };
 
   return {
-    sent: true,
+    sent: Boolean(result.messages?.[0]?.id),
     messageId: result.messages?.[0]?.id,
+    error: result.messages?.[0]?.id ? undefined : "WhatsApp did not return a message ID.",
   };
+  } catch {
+    return { sent: false, error: "WhatsApp delivery could not be confirmed." };
+  }
 }
