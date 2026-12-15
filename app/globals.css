@@ -56,3 +56,9 @@ button { cursor: pointer; }
     transition-duration: 1ms !important;
   }
 }
+
+/* Accessible editorial storefront details */
+:focus-visible { outline: 2px solid #98701b; outline-offset: 4px; }
+.premium-product { border: 1px solid var(--border); padding: 12px; background: #fff; transition: box-shadow .25s ease, transform .25s ease; }
+@media (hover: hover) and (pointer: fine) { .premium-product:hover { transform: translateY(-4px); box-shadow: 0 18px 40px #17120a12; } }
+@media (prefers-reduced-motion: reduce) { .premium-product:hover { transform: none; } }
