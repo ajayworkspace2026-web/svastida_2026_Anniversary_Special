@@ -61,7 +61,7 @@ export default function StorageDashboard() {
         <span>{data.limitBytes ? `Configured limit: ${formatBytes(data.limitBytes)}` : "No configured limit"}</span>
       </div>
 
-      <div className="mt-8 grid gap-3 sm:grid-cols-3">
+      <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {Object.entries(data.breakdown).map(([key, bytes]) => (
           <div key={key} className="rounded-xl bg-[#f7f5f0] p-4">
             <p className="text-xs uppercase tracking-[0.15em] text-black/35">{key.replaceAll("_bytes", "").replaceAll("_", " ")}</p>
