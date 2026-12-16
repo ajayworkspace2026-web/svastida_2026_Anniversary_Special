@@ -7,12 +7,12 @@ export default function CustomisePage() {
     <>
       <StorefrontNav />
       <main>
-        <section className="bg-black px-5 py-24 text-white md:px-10 md:py-32">
+        <section className="bg-black px-5 py-12 text-white md:px-10 md:py-16">
           <div className="mx-auto max-w-6xl">
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[var(--gold-bright)]">
               Custom tailoring
             </p>
-            <h1 className="mt-5 max-w-5xl text-7xl leading-[0.8] md:text-9xl">
+            <h1 className="mt-5 max-w-5xl text-5xl leading-none md:text-7xl">
               Made to your measurements.
             </h1>
             <p className="mt-7 max-w-2xl text-sm leading-7 text-white/60 md:text-base">

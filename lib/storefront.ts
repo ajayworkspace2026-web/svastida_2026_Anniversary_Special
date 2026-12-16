@@ -33,7 +33,7 @@ async function rest<T>(path: string, revalidate = 60): Promise<T | null> {
         apikey: anonKey,
         Authorization: `Bearer ${anonKey}`,
       },
-      next: { revalidate },
+      ...(path.startsWith("products?") ? {cache:"no-store" as const} : {next:{revalidate}}),
       signal: AbortSignal.timeout(8000),
     });
 
@@ -75,7 +75,7 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
 
   const row = rows[0] as Record<string, any>;
   const images = [...(row.product_images ?? [])].sort(
-    (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0),
+    (a, b) => Number(b.is_primary)-Number(a.is_primary) || (a.sort_order ?? 0) - (b.sort_order ?? 0),
   );
 
   return {
