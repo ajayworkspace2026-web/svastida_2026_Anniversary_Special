@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { CartItem } from "@/lib/types";
 import { formatCurrency } from "@/lib/format";
 
@@ -11,6 +11,7 @@ type EnquiryFormProps = {
 };
 
 export default function EnquiryForm({ items, total, onSuccess }: EnquiryFormProps) {
+  const attempt = useRef<{body:string;key:string} | null>(null);
   const pendingQuote = items.some(item => Number(item.unitPrice) <= 0);
   const [form, setForm] = useState({
     name: "",
@@ -43,10 +44,14 @@ export default function EnquiryForm({ items, total, onSuccess }: EnquiryFormProp
     setSubmitting(true);
 
     try {
+      const body = JSON.stringify({ customer: form, items });
+      if (attempt.current?.body !== body) {
+        attempt.current = { body, key: crypto.randomUUID() };
+      }
       const response = await fetch("/api/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ customer: form, items }),
+        headers: { "Content-Type": "application/json", "Idempotency-Key": attempt.current.key },
+        body,
       });
 
       const result = (await response.json()) as {
@@ -59,6 +64,7 @@ export default function EnquiryForm({ items, total, onSuccess }: EnquiryFormProp
         throw new Error(result.error ?? "We could not create your enquiry.");
       }
 
+      attempt.current = null;
       onSuccess({
         orderNumber: result.orderNumber,
         whatsappUrl: result.whatsappUrl ?? null,
