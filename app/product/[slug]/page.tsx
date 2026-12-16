@@ -54,11 +54,11 @@ export default async function ProductPage({
                 slug: product.slug,
                 name: product.name,
                 price: Number(product.price),
-                sale_price: product.sale_price ? Number(product.sale_price) : null,
+                sale_price: product.sale_price == null ? null : Number(product.sale_price),
                 sizes: product.sizes ?? [],
                 custom_measurements_enabled: Boolean(product.custom_measurements_enabled),
                 imageUrl: primaryImage,
-                whatsappNumber: settings?.whatsapp_admin_number ?? null,
+                whatsappNumber: settings?.whatsapp_admin_number || process.env.WHATSAPP_ADMIN_NUMBER || null,
               }}
             />
           </section>

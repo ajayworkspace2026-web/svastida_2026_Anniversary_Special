@@ -65,7 +65,7 @@ export function buildOrderMessage({
     "ITEMS",
     ...itemLines,
     "",
-    `TOTAL: ₹${total}`,
+    items.some(item => item.unitPrice <= 0) ? (total > 0 ? `Priced items: ₹${total} + custom quote pending` : "Total: Price on request") : `TOTAL: ₹${total}`,
     customer.customerNotes ? `Customer note: ${customer.customerNotes}` : null,
     "",
     "Please contact the customer to confirm this order.",

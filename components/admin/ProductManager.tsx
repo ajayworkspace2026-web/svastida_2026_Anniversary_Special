@@ -163,7 +163,7 @@ export default function ProductManager() {
         collection_id: form.collectionId || null,
       };
 
-      if(form.status==="active"&&(salePrice??price)<=0)throw Error("Published products need a positive price. Save as draft to finish later.");
+      if(form.status==="active"&&(salePrice??price)<=0&&!form.customFit&&!form.customMeasurements)throw Error("Enable custom fit or custom measurements for price on request, or enter a positive price.");
       let productId = form.id;
 
       if (!productId) {
@@ -235,7 +235,7 @@ export default function ProductManager() {
           <label className="block text-sm">Description<textarea rows={5} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className="mt-2 w-full rounded-xl border border-black/15 px-4 py-3" /></label>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block text-sm">Price<input required type="number" min="0" step="0.01" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} className="mt-2 w-full rounded-xl border border-black/15 px-4 py-3" /></label>
+            <label className="block text-sm">Price (enter 0 for custom quotes)<input required type="number" min="0" step="0.01" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} className="mt-2 w-full rounded-xl border border-black/15 px-4 py-3" /></label>
             <label className="block text-sm">Sale price<input type="number" min="0" step="0.01" value={form.salePrice} onChange={(e) => setForm((f) => ({ ...f, salePrice: e.target.value }))} className="mt-2 w-full rounded-xl border border-black/15 px-4 py-3" /></label>
           </div>
 
@@ -317,7 +317,7 @@ export default function ProductManager() {
                 <article key={product.id} className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <p className="text-lg display-font">{product.name}</p>
-                    <p className="mt-1 text-xs text-black/45">{product.slug} · ₹{Number(product.sale_price ?? product.price).toLocaleString("en-IN")} · {product.status}</p>
+                    <p className="mt-1 text-xs text-black/45">{product.slug} · {Number(product.sale_price ?? product.price)>0 ? "₹"+Number(product.sale_price ?? product.price).toLocaleString("en-IN") : "Price on request"} · {product.status}</p>
                   </div>
                   <div className="flex gap-2">
                     <button type="button" disabled={saving} onClick={() => edit(product)} className="rounded-full border border-black/15 px-4 py-2 text-xs">Edit</button>

@@ -11,6 +11,7 @@ import { useCart } from "@/components/cart/CartProvider";
 
 export default function CartPage() {
   const { items, total, updateQuantity, remove, clear } = useCart();
+  const pendingQuote = items.some(item => Number(item.unitPrice) <= 0);
   const [order, setOrder] = useState<{ orderNumber: string; whatsappUrl: string | null } | null>(null);
 
   if (order) {
@@ -95,7 +96,7 @@ export default function CartPage() {
                       <p className="mt-1 text-xs uppercase tracking-[0.18em] text-black/40">
                         Size: {item.size ?? "Custom"}
                       </p>
-                      <p className="mt-3 text-sm">{formatCurrency(item.unitPrice)}</p>
+                      <p className="mt-3 text-sm">{item.unitPrice > 0 ? formatCurrency(item.unitPrice) : "Price on request"}</p>
                       <div className="mt-4 inline-flex items-center rounded-full border border-black/15">
                         <button type="button" onClick={() => updateQuantity(key, Math.max(1, item.quantity - 1))} className="px-3 py-1.5">−</button>
                         <span className="min-w-8 text-center text-sm">{item.quantity}</span>
@@ -103,7 +104,7 @@ export default function CartPage() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="text-sm font-medium">{formatCurrency(item.unitPrice * item.quantity)}</p>
+                      <p className="text-sm font-medium">{item.unitPrice > 0 ? formatCurrency(item.unitPrice * item.quantity) : "Quote pending"}</p>
                       <button type="button" onClick={() => remove(key)} className="mt-5 text-xs text-black/40 underline underline-offset-4">
                         Remove
                       </button>
@@ -121,8 +122,8 @@ export default function CartPage() {
               </p>
               <div className="my-6 border-y border-black/10 py-5">
                 <div className="flex justify-between text-sm">
-                  <span>Subtotal</span>
-                  <strong>{formatCurrency(total)}</strong>
+                  <span>{pendingQuote ? "Estimated total" : "Subtotal"}</span>
+                  <strong>{pendingQuote ? (total > 0 ? formatCurrency(total) + " + custom quote" : "Price on request") : formatCurrency(total)}</strong>
                 </div>
                 <p className="mt-2 text-xs text-black/40">Shipping and final confirmation are handled by the team.</p>
               </div>
