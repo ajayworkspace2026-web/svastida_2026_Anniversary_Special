@@ -11,6 +11,7 @@ type EnquiryFormProps = {
 };
 
 export default function EnquiryForm({ items, total, onSuccess }: EnquiryFormProps) {
+  const pendingQuote = items.some(item => Number(item.unitPrice) <= 0);
   const [form, setForm] = useState({
     name: "",
     phone: "",
@@ -129,7 +130,7 @@ export default function EnquiryForm({ items, total, onSuccess }: EnquiryFormProp
       <div className="flex flex-col gap-3 border-t border-black/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-black/40">Enquiry total</p>
-          <p className="mt-1 text-2xl display-font">{formatCurrency(total)}</p>
+          <p className="mt-1 text-2xl display-font">{pendingQuote ? (total > 0 ? formatCurrency(total) + " + custom quote" : "Price on request") : formatCurrency(total)}</p>
         </div>
         <button
           type="submit"
