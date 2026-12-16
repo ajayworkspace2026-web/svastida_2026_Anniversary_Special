@@ -27,4 +27,8 @@ test("crimson lehenga rotates and resets without WebGL", async ({ page }) => {
   await expect.poll(frame).not.toBe(front);
   await viewer.press("Home");
   await expect.poll(frame).toBe(front);
+  await page.getByRole("button", {name:"Back",exact:true}).click();
+  await expect.poll(frame).not.toBe(front);
+  await page.getByRole("button", {name:"Front",exact:true}).click();
+  await expect.poll(frame).toBe(front);
 });
