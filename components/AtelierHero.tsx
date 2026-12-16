@@ -70,9 +70,11 @@ export default function AtelierHero() {
               className="peer absolute inset-0 z-10 h-full w-full touch-pan-y opacity-0 data-[ready=true]:cursor-grab data-[ready=true]:opacity-100 active:cursor-grabbing"
             />
             <div aria-hidden="true" className="absolute inset-0 bg-contain bg-center bg-no-repeat peer-data-[ready=true]:hidden" style={{ backgroundImage: "url(/atelier/crimson.webp)" }} />
-            <p aria-hidden="true" className="absolute inset-x-0 -bottom-8 hidden text-center text-[10px] uppercase tracking-[0.26em] text-[#e8d5ae] peer-data-[ready=true]:block">
-              ↔ &nbsp; Drag to rotate
-            </p>
+            <div className="absolute inset-x-0 -bottom-10 hidden items-center justify-center gap-3 text-xs text-[#e8d5ae] peer-data-[ready=true]:flex">
+              <button type="button" className="rounded-full border border-[#e8d5ae]/40 px-4 py-2 hover:bg-white/10" onClick={() => modelRef.current?.dispatchEvent(new Event("atelier-front"))}>Front</button>
+              <span className="text-[10px] uppercase tracking-[0.16em]">Drag to rotate</span>
+              <button type="button" className="rounded-full border border-[#e8d5ae]/40 px-4 py-2 hover:bg-white/10" onClick={() => modelRef.current?.dispatchEvent(new Event("atelier-back"))}>Back</button>
+            </div>
           </div>
         </div>
       </div>

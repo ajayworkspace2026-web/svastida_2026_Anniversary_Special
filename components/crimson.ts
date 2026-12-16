@@ -13,9 +13,19 @@ export async function mountCrimson(canvas: HTMLCanvasElement, signal: AbortSigna
   }
   const bitmap = await createImageBitmap(new Blob([bytes(4)],{type:"image/jpeg"}));
   if (signal.aborted) { bitmap.close(); return; }
+  // The exported morph basis has a neutral weight of 0.2 per fabric panel.
+  const floats=(i:number)=>new Float32Array(bytes(i).slice().buffer);
+  const base=floats(0), pos=base.slice();
+  const [skirt,front,back]=[5,6,7].map(floats);
+  const q=[0,0,0], velocity=[0,0,0], freq=[10,7.4,6.3], damping=[.46,.32,.38];
+  function deform(){
+    for(let i=0;i<pos.length;i++){
+      pos[i]=base[i]+(.2+q[0])*skirt[i]+(.2+q[1])*front[i]+(.2+q[2])*back[i];
+    }
+  }
   let render: (angle:number) => void;
   if (!gl) {
-    render = softwareViewer(canvas,bytes,bitmap);
+    render = softwareViewer(canvas,bytes,bitmap,pos);
   } else {
     const program = gl.createProgram()!;
     for (const [type,source] of [
@@ -77,6 +87,8 @@ export async function mountCrimson(canvas: HTMLCanvasElement, signal: AbortSigna
       const w=Math.round(canvas.clientWidth*ratio), h=Math.round(canvas.clientHeight*ratio);
       if(!w||!h)return;
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffers[0]);
+      gl.bufferSubData(gl.ARRAY_BUFFER,0,pos);
       gl.viewport(0,0,w,h);
       const fit=Math.min(1.23*h,1.61*w);
       gl.uniform2f(scale,fit/w,fit/h);
@@ -90,12 +102,49 @@ export async function mountCrimson(canvas: HTMLCanvasElement, signal: AbortSigna
     gl.deleteProgram(program);
     },{once:true});
   }
-  let rotation=0;
-  let frame=0;
+  let rotation=0, actual=0, speed=0, last=0, frame=0;
+  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
   function draw(){
-    cancelAnimationFrame(frame);
-    frame=requestAnimationFrame(()=>render(rotation));
+    if(!frame) frame=requestAnimationFrame(tick);
   }
+  function tick(now:number){
+    frame=0;
+    let dt=Math.min(.06,(now-last)/1000);
+    last=now;
+    while(dt>0){
+      const step=Math.min(1/120,dt);
+      dt-=step;
+      const acceleration=Math.min(48,Math.max(-48,130*(rotation-actual)-22*speed));
+      speed+=acceleration*step;
+      actual+=speed*step;
+      for(let i=0;i<3;i++){
+        const w=freq[i];
+        velocity[i]+=step*(-.44*acceleration-2*damping[i]*w*velocity[i]-w*w*q[i]);
+        q[i]=Math.max(-.17,Math.min(.17,q[i]+velocity[i]*step));
+      }
+    }
+    if(!reduced.matches && (Math.abs(rotation-actual)+Math.abs(speed)>.0002 ||
+       q.some((v,i)=>Math.abs(v)+Math.abs(velocity[i])>.0004))) draw();
+    else {
+      actual=rotation;
+      speed=0;
+      q.fill(0);
+      velocity.fill(0);
+    }
+    deform();
+    render(actual);
+  }
+  function reset(){
+    rotation=actual=speed=0;
+    q.fill(0);
+    velocity.fill(0);
+    draw();
+  }
+  canvas.addEventListener("atelier-back",()=>{
+    rotation=Math.PI+Math.round((actual-Math.PI)/(2*Math.PI))*2*Math.PI;
+    draw();
+  },{signal});
+  canvas.addEventListener("atelier-front",reset,{signal});
   const resize=new ResizeObserver(draw);
   resize.observe(canvas);
   let start=0;
@@ -112,22 +161,24 @@ export async function mountCrimson(canvas: HTMLCanvasElement, signal: AbortSigna
   canvas.addEventListener("keydown",e=>{
     if(!["ArrowLeft","ArrowRight","Home"].includes(e.key))return;
     e.preventDefault();
-    rotation=e.key==="Home"?0:rotation+(e.key==="ArrowLeft"?-1:1)*Math.PI/12;
+    if(e.key==="Home")return reset();
+    rotation+=(e.key==="ArrowLeft"?-1:1)*Math.PI/12;
     draw();
   },{signal});
-  canvas.addEventListener("dblclick",()=>{rotation=0;draw();},{signal});
+  canvas.addEventListener("dblclick",reset,{signal});
   canvas.addEventListener("webglcontextlost",()=>delete canvas.dataset.ready,{signal});
   signal.addEventListener("abort",()=>{
     resize.disconnect();
     cancelAnimationFrame(frame);
     delete canvas.dataset.ready;
   },{once:true});
+  deform();
   render(rotation);
   canvas.dataset.ready="true";
 }
 
 // Rasterize the same mesh on demand on devices without WebGL2.
-function softwareViewer(canvas: HTMLCanvasElement, bytes: (i: number) => Uint8Array, bitmap: ImageBitmap) {
+function softwareViewer(canvas: HTMLCanvasElement, bytes: (i: number) => Uint8Array, bitmap: ImageBitmap,pos: Float32Array) {
   const ctx = canvas.getContext("2d")!;
   const source = document.createElement("canvas");
   source.width = bitmap.width;
@@ -137,7 +188,7 @@ function softwareViewer(canvas: HTMLCanvasElement, bytes: (i: number) => Uint8Ar
   const pixels = paint.getImageData(0,0,source.width,source.height).data;
   bitmap.close();
   const floats = (i:number) => new Float32Array(bytes(i).slice().buffer);
-  const pos = floats(0), normals = floats(1), uv = floats(2);
+  const normals = floats(1), uv = floats(2);
   const faces = new Uint16Array(bytes(3).slice().buffer);
   const points = new Float32Array(pos.length);
   const light = new Float32Array(pos.length/3);
