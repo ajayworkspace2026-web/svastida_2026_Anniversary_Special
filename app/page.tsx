@@ -4,7 +4,6 @@ import StorefrontNav from "@/components/StorefrontNav";
 import ProductCard from "@/components/ProductCard";
 import SectionHeading from "@/components/SectionHeading";
 import CollectionCard from "@/components/CollectionCard";
-import AtelierShowroom from "@/components/AtelierShowroom";
 import AboutPreview from "@/components/AboutPreview";
 import WhatsAppCta from "@/components/WhatsAppCta";
 import StorefrontFooter from "@/components/StorefrontFooter";
@@ -51,7 +50,6 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <AtelierShowroom collections={collections.map((collection) => ({ name: collection.name, slug: collection.slug }))} />
 
         <section className="px-5 py-24 md:px-10">
           <div className="mx-auto max-w-7xl">
@@ -105,7 +103,7 @@ export default async function HomePage() {
             </div>
             <div className="aspect-square border border-black/10 bg-white p-5">
               <div className="flex h-full items-center justify-center border border-[var(--gold)]/30 bg-[linear-gradient(135deg,#111_0%,#222_45%,#c3a24b_46%,#f6f1e3_65%,#fff_100%)] p-8 text-center">
-                <div className="max-w-xs text-white">
+                <div className="max-w-xs rounded-xl bg-black/85 p-6 text-white">
                   <p className="text-xs uppercase tracking-[0.3em]">Your fabric</p>
                   <p className="mt-3 display-font text-4xl">Your next silhouette.</p>
                 </div>

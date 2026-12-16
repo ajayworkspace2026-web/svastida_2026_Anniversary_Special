@@ -5,7 +5,9 @@ import { createClient } from "@/lib/supabase/client";
 import { slugify } from "@/lib/format";
 import type { ProductStatus } from "@/lib/types";
 
+type Photo = {url:string;path:string;file?:File;hash?:string;key:string};
 type Product = {
+  product_images: {id:string;storage_path:string;sort_order:number;is_primary:boolean}[];
   id: string;
   slug: string;
   name: string;
@@ -43,7 +45,9 @@ export default function ProductManager() {
   const supabase = useMemo(() => createClient(), []);
   const [products, setProducts] = useState<Product[]>([]);
   const [form, setForm] = useState(emptyForm);
-  const [image, setImage] = useState<File | null>(null);
+  const [photos,setPhotos]=useState<Photo[]>([]);
+  const [previous,setPrevious]=useState<string[]>([]);
+  const bucket=supabase.storage.from("product-images");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -53,7 +57,7 @@ export default function ProductManager() {
     setLoading(true);
     const { data } = await supabase
       .from("products")
-      .select("id,slug,name,description,price,sale_price,status,sizes,custom_fit,custom_measurements_enabled,featured,new_arrival,bestseller,collection_id")
+      .select("id,slug,name,description,price,sale_price,status,sizes,custom_fit,custom_measurements_enabled,featured,new_arrival,bestseller,collection_id,product_images(id,storage_path,sort_order,is_primary)")
       .order("created_at", { ascending: false });
     setProducts((data ?? []) as Product[]);
     const { data: collectionRows } = await supabase.from("collections").select("id,name").order("sort_order", { ascending: true });
@@ -81,47 +85,51 @@ export default function ProductManager() {
       bestseller: product.bestseller,
       collectionId: product.collection_id ?? "",
     });
-    setImage(null);
+    const items=[...(product.product_images??[])].sort((a,b)=>a.sort_order-b.sort_order||a.id.localeCompare(b.id));
+    setPrevious(items.map(i=>i.storage_path));
+    setPhotos(items.sort((a,b)=>Number(b.is_primary)-Number(a.is_primary)).map(i=>({path:i.storage_path,key:i.id,url:bucket.getPublicUrl(i.storage_path).data.publicUrl})));
     setMessage("");
   }
 
   function reset() {
     setForm(emptyForm);
-    setImage(null);
+    setPhotos([]);setPrevious([]);
     setMessage("");
   }
 
-  async function uploadImage(file: File, productId: string) {
-    if (file.size > 5 * 1024 * 1024) {
-      throw new Error("Product image must be 5 MB or smaller.");
-    }
-    const extension = file.name.split(".").pop()?.toLowerCase() ?? "webp";
-    const path = `products/${productId}/${crypto.randomUUID()}.${extension}`;
+  function move(from:number,to:number){
+    const next=photos.slice();
+    next.splice(to,0,...next.splice(from,1));
+    setPhotos(next);
+  }
 
-    const upload = await supabase.storage.from("product-images").upload(path, file, {
-      contentType: file.type,
-      cacheControl: "31536000",
-      upsert: false,
-    });
-
-    if (upload.error) throw upload.error;
-
-    const { error: imageError } = await supabase.from("product_images").insert({
-      product_id: productId,
-      storage_path: path,
-      alt_text: form.name,
-      sort_order: 0,
-      is_primary: true,
-      asset_size_bytes: file.size,
-    });
-
-    if (imageError) throw imageError;
-
-    await supabase
-      .from("product_images")
-      .update({ is_primary: false })
-      .eq("product_id", productId)
-      .neq("storage_path", path);
+  async function add(files:File[],replace=-1){
+    if(saving||!files.length)return;
+    if(photos.length+files.length-Number(replace>=0)>10){setMessage("Choose up to 10 photos per product.");return}
+    setSaving(true);
+    const next=photos.slice(),issues:string[]=[];
+    try{
+      for(const original of files){
+        try{
+          if(!["image/jpeg","image/png","image/webp","image/avif"].includes(original.type)||original.size>5242880)throw Error("Choose JPEG, PNG, WebP or AVIF up to 5 MB.");
+          const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await original.arrayBuffer())),b=>b.toString(16).padStart(2,"0")).join("");
+          if(next.some((p,i)=>i!==replace&&(p.hash===hash||p.path.includes(hash))))throw Error("Duplicate photo.");
+          const bitmap=await createImageBitmap(original);
+          const ratio=Math.min(1,2200/Math.max(bitmap.width,bitmap.height));
+          const canvas=document.createElement("canvas");
+          canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
+          canvas.getContext("2d")!.drawImage(bitmap,0,0,canvas.width,canvas.height);
+          bitmap.close();
+          const blob=await new Promise<Blob|null>(done=>canvas.toBlob(done,"image/webp",.9));
+          const file=blob&&blob.size<original.size?new File([blob],original.name,{type:blob.type}):original;
+          const url=await new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=reject;r.readAsDataURL(file)});
+          const item={file,url,hash,key:crypto.randomUUID(),path:""};
+          if(replace>=0)next[replace]=item;else next.push(item);
+        }catch(e){issues.push(original.name+" — "+(e instanceof Error?e.message:"Could not read photo."))}
+      }
+      setPhotos(next);
+      setMessage(issues.join(" "));
+    }finally{setSaving(false)}
   }
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
@@ -134,7 +142,7 @@ export default function ProductManager() {
       const price = Number(form.price);
       const salePrice = form.salePrice.trim() ? Number(form.salePrice) : null;
 
-      if (!name || !Number.isFinite(price) || price < 0) throw new Error("Enter a valid product name and price.");
+      if (!form.price.trim() || !name || !Number.isFinite(price) || price < 0) throw new Error("Enter a valid product name and price.");
       if (salePrice !== null && (!Number.isFinite(salePrice) || salePrice < 0 || salePrice > price)) {
         throw new Error("Sale price must be valid and cannot exceed the regular price.");
       }
@@ -155,21 +163,46 @@ export default function ProductManager() {
         collection_id: form.collectionId || null,
       };
 
+      if(form.status==="active"&&(salePrice??price)<=0)throw Error("Published products need a positive price. Save as draft to finish later.");
       let productId = form.id;
 
-      if (productId) {
-        const { error } = await supabase.from("products").update(payload).eq("id", productId);
-        if (error) throw error;
-      } else {
-        const { data, error } = await supabase.from("products").insert(payload).select("id").single();
+      if (!productId) {
+        const { data, error } = await supabase.from("products").insert({...payload,status:"draft"}).select("id").single();
         if (error || !data) throw error ?? new Error("Could not create the product.");
         productId = data.id;
+        setForm(f=>({...f,id:productId}));
       }
-
-      if (image && productId) await uploadImage(image, productId);
-
-      setMessage(form.id ? "Product updated." : "Product created.");
+      const ready=photos.slice();
+      const failures:string[]=[];
+      for(const [i,p] of ready.entries()){
+        if(!p.file||p.path)continue;
+        setMessage("Uploading photo "+(i+1)+" of "+ready.length);
+        const path="products/"+productId+"/"+p.hash+"-"+p.key+"."+p.file.type.split("/")[1];
+        try{
+          const {error}=await bucket.upload(path,p.file,{upsert:false,contentType:p.file.type});
+          if(error && error.message.toLowerCase().includes("already exists")){const check=await bucket.download(path);if(!check.data||check.data.size!==p.file.size)throw Error(error.message)}else if(error)throw Error(error.message);
+          ready[i]={...p,path};
+          setPhotos(ready.slice());
+        }catch(e){failures.push(p.file.name+" — "+(e instanceof Error?e.message:"Upload failed"))}
+      }
+      if(failures.length)throw Error(failures.join(" ")+" Save again to retry failed photos.");
+      const paths=ready.map(p=>p.path);
+      if(JSON.stringify(previous)!==JSON.stringify(paths)){
+        const {error}=await supabase.rpc("save_product_gallery",{p_id:productId,previous_paths:previous,photos:ready.map(p=>({path:p.path,size:p.file?.size,alt:name}))});
+        if(error)throw Error(error.message);
+        setPrevious(paths);
+      }
+      if(form.id||payload.status!=="draft"){
+        const {error}=await supabase.from("products").update(payload).eq("id",productId);
+        if(error)throw Error(error.message);
+      }
+      const removed=previous.filter(path=>path.startsWith("products/"+productId+"/")&&!paths.includes(path));
       reset();
+      setMessage("Product saved.");
+      if(removed.length){
+        const {error}=await bucket.remove(removed);
+        if(error)setMessage("Product saved. Some removed files could not be cleared from storage.");
+      }
       await load();
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Could not save product.");
@@ -187,7 +220,7 @@ export default function ProductManager() {
 
   return (
     <div className="grid gap-8 xl:grid-cols-[0.8fr_1.2fr]">
-      <form onSubmit={save} className="rounded-2xl bg-white p-6 shadow-sm">
+      <form onSubmit={save} className="rounded-2xl bg-white p-6 shadow-sm"><fieldset className="min-w-0" disabled={saving}>
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs uppercase tracking-[0.2em] text-[var(--gold)]">{form.id ? "Edit product" : "New product"}</p>
@@ -241,17 +274,30 @@ export default function ProductManager() {
             </select>
           </label>
 
-          <label className="block text-sm">Primary image
-            <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(e) => setImage(e.target.files?.[0] ?? null)} className="mt-2 block w-full rounded-xl border border-dashed border-black/15 px-4 py-4 text-sm" />
-          </label>
+          <div className="sm:col-span-2">
+            <label className="block rounded-xl border border-dashed border-stone-400 p-4 text-sm" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void add(Array.from(e.dataTransfer.files))}}>
+              Product photos ({photos.length}/10) · Drop files here or choose photos. First photo is the cover.
+              <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif" className="mt-3 block w-full text-xs" onChange={e=>{void add(Array.from(e.target.files??[]));e.target.value=""}}/>
+            </label>
+            {photos.map((p,i)=><div key={p.key} className="flex gap-3 border-b border-stone-200 py-3 text-xs">
+              <img src={p.url} alt={"Photo "+(i+1)} className="h-24 w-20 object-contain"/>
+              <div className="flex flex-wrap items-center gap-3">
+                {i===0?<strong>Cover</strong>:<button type="button" onClick={()=>move(i,0)}>Set cover</button>}
+                {i>0&&<button type="button" onClick={()=>move(i,i-1)}>Earlier</button>}
+                {i<photos.length-1&&<button type="button" onClick={()=>move(i,i+1)}>Later</button>}
+                <label className="cursor-pointer underline">Replace<input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp,image/avif" onChange={e=>{void add(Array.from(e.target.files??[]),i);e.target.value=""}}/></label>
+                <button type="button" className="text-red-800" onClick={()=>setPhotos(photos.filter(x=>x.key!==p.key))}>Remove</button>
+              </div>
+            </div>)}
+          </div>
         </div>
 
-        {message ? <p className="mt-5 rounded-xl bg-[#f7f5f0] px-4 py-3 text-sm">{message}</p> : null}
+        {message ? <p role="status" className="mt-5 rounded-xl bg-[#f7f5f0] px-4 py-3 text-sm">{message}</p> : null}
 
         <button disabled={saving} type="submit" className="mt-6 w-full rounded-full bg-black px-6 py-4 text-sm font-semibold text-white disabled:opacity-50">
           {saving ? "Saving..." : form.id ? "Update product" : "Create product"}
         </button>
-      </form>
+      </fieldset></form>
 
       <section>
         <div className="flex items-end justify-between gap-4">
@@ -274,7 +320,7 @@ export default function ProductManager() {
                     <p className="mt-1 text-xs text-black/45">{product.slug} · ₹{Number(product.sale_price ?? product.price).toLocaleString("en-IN")} · {product.status}</p>
                   </div>
                   <div className="flex gap-2">
-                    <button type="button" onClick={() => edit(product)} className="rounded-full border border-black/15 px-4 py-2 text-xs">Edit</button>
+                    <button type="button" disabled={saving} onClick={() => edit(product)} className="rounded-full border border-black/15 px-4 py-2 text-xs">Edit</button>
                     {product.status !== "archived" ? <button type="button" onClick={() => archive(product.id)} className="rounded-full border border-black/15 px-4 py-2 text-xs">Archive</button> : null}
                   </div>
                 </article>

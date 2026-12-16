@@ -102,7 +102,7 @@ export default function ProductPurchaseForm({ product }: ProductPurchaseFormProp
         </div>
       ) : null}
 
-      <div>
+      {Number(product.sale_price ?? product.price)>0 && <><div>
         <p className="text-xs uppercase tracking-[0.2em] text-black/45">Quantity</p>
         <div className="mt-3 inline-flex items-center rounded-full border border-black/15">
           <button type="button" className="px-4 py-2 text-lg" onClick={() => setQuantity((q) => Math.max(1, q - 1))}>−</button>
@@ -112,6 +112,7 @@ export default function ProductPurchaseForm({ product }: ProductPurchaseFormProp
       </div>
 
       <AddToCart item={cartItem} disabled={product.sizes.length > 0 && !size} />
+      </>}
       <ProductWhatsAppButton
         phoneNumber={product.whatsappNumber}
         productName={product.name}

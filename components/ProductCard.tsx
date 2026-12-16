@@ -32,7 +32,7 @@ export default function ProductCard({ product }: { product: ProductListItem }) {
             </p>
           </div>
           <div className="text-right text-sm font-medium">
-            {product.sale_price ? (
+            {Number(effectivePrice)<=0 ? "Price on request" : product.sale_price ? (
               <>
                 <div className="text-[var(--gold)]">{formatCurrency(effectivePrice)}</div>
                 <div className="text-xs text-black/60 line-through">{formatCurrency(product.price)}</div>
