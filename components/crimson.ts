@@ -1,8 +1,8 @@
 // Renderer for the bundled single-mesh GLB, with float attributes and ushort indices.
-export async function mountCrimson(canvas: HTMLCanvasElement, signal: AbortSignal) {
+export async function mountCrimson(canvas: HTMLCanvasElement, signal: AbortSignal, look = "crimson") {
   const gl = canvas.getContext("webgl2", { alpha: true, antialias: true });
 
-  const response = await fetch("/atelier/crimson.glb", {signal});
+  const response = await fetch(`/atelier/${look}.glb`, {signal});
   if (!response.ok) return;
   const file = await response.arrayBuffer();
   const size = new DataView(file).getUint32(12, true);
@@ -17,10 +17,52 @@ export async function mountCrimson(canvas: HTMLCanvasElement, signal: AbortSigna
   const floats=(i:number)=>new Float32Array(bytes(i).slice().buffer);
   const base=floats(0), pos=base.slice();
   const [skirt,front,back]=[5,6,7].map(floats);
-  const q=[0,0,0], velocity=[0,0,0], freq=[10,7.4,6.3], damping=[.46,.32,.38];
+  // Eight coupled torsion springs per panel. Pin the waist and shoulder,
+  // interpolate along the cloth and let the hem lag behind the upper folds.
+  const bands=8, count=3*bands;
+  const q=new Float32Array(count), velocity=new Float32Array(count);
+  const stiffness=look==="Neelambari"?1.18:look==="Radha" ? .88:1;
+  const masks=[skirt,front,back];
+  const band=new Int16Array(pos.length/3).fill(-1);
+  const fraction=new Float32Array(band.length);
+  for(let j=0;j<band.length;j++){
+    const i=j*3;
+    for(let panel=0;panel<3;panel++){
+      const delta=masks[panel];
+      if(!(delta[i]||delta[i+1]||delta[i+2]))continue;
+      const t=Math.max(0,Math.min(1,((panel ? .686:.347)-base[i+1])/(panel?1.2:1.11)));
+      const k=Math.min(bands-2,Math.floor(t*(bands-1)));
+      band[j]=panel*bands+k;
+      fraction[j]=t*(bands-1)-k;
+      for(let a=i;a<i+3;a++)base[a]+=.2*delta[a];
+    }
+  }
+  pos.set(base);
+  let flare=0;
+  function integrate(step:number, acceleration:number, speed:number){
+    flare+=(Math.min(.042,speed*speed*.0018)-flare)*step*6;
+    for(let i=0;i<count;i++){
+      const k=i%bands;
+      if(!k)continue;
+      const w=(i<bands?11:i<2*bands?8:7)*stiffness;
+      const coupling=145*(q[i-1]+(k===bands-1?q[i]:q[i+1])-2*q[i]);
+      velocity[i]+=step*(coupling-.54*acceleration*k/7-w*w*q[i]-.83*w*velocity[i]);
+    }
+    for(let i=0;i<count;i++){
+      q[i]=Math.max(-.16,Math.min(.16,q[i]+step*velocity[i]));
+      if(Math.abs(q[i])>=.16)velocity[i]=0;
+    }
+  }
   function deform(){
-    for(let i=0;i<pos.length;i++){
-      pos[i]=base[i]+(.2+q[0])*skirt[i]+(.2+q[1])*front[i]+(.2+q[2])*back[i];
+    for(let j=0;j<band.length;j++){
+      const b=band[j];
+      if(b<0)continue;
+      const i=j*3, d=masks[Math.floor(b/bands)];
+      const twist=q[b]+fraction[j]*(q[b+1]-q[b]);
+      const lift=flare*((b%bands+fraction[j])/7)**2;
+      pos[i]=base[i]*(1+lift)+twist*d[i];
+      pos[i+1]=base[i+1]+twist*d[i+1]+.22*lift;
+      pos[i+2]=base[i+2]*(1+lift)+twist*d[i+2];
     }
   }
   let render: (angle:number) => void;
@@ -117,26 +159,23 @@ export async function mountCrimson(canvas: HTMLCanvasElement, signal: AbortSigna
       const acceleration=Math.min(48,Math.max(-48,130*(rotation-actual)-22*speed));
       speed+=acceleration*step;
       actual+=speed*step;
-      for(let i=0;i<3;i++){
-        const w=freq[i];
-        velocity[i]+=step*(-.44*acceleration-2*damping[i]*w*velocity[i]-w*w*q[i]);
-        q[i]=Math.max(-.17,Math.min(.17,q[i]+velocity[i]*step));
-      }
+      integrate(step,acceleration,speed);
     }
     if(!reduced.matches && (Math.abs(rotation-actual)+Math.abs(speed)>.0002 ||
-       q.some((v,i)=>Math.abs(v)+Math.abs(velocity[i])>.0004))) draw();
+       flare>.0001 || q.some((v,i)=>Math.abs(v)+Math.abs(velocity[i])>.0004))) draw();
     else {
       actual=rotation;
       speed=0;
-      q.fill(0);
+      flare=0; q.fill(0);
       velocity.fill(0);
     }
     deform();
     render(actual);
   }
   function reset(){
+    if(look!=="crimson"){rotation=Math.round(actual/(2*Math.PI))*2*Math.PI;draw();return;}
     rotation=actual=speed=0;
-    q.fill(0);
+    flare=0; q.fill(0);
     velocity.fill(0);
     draw();
   }

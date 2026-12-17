@@ -1,3 +1,4 @@
+import Showroom from "@/components/Showroom";
 import Link from "next/link";
 import AtelierHero from "@/components/AtelierHero";
 import StorefrontNav from "@/components/StorefrontNav";
@@ -21,6 +22,7 @@ export default async function HomePage() {
       <AtelierHero />
 
       <main>
+        <Showroom />
         <section id="collections" className="px-5 py-24 md:px-10">
           <div className="mx-auto max-w-7xl">
             <SectionHeading
