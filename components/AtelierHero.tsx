@@ -20,7 +20,7 @@ export default function AtelierHero() {
     <section className="relative min-h-[92vh] overflow-hidden bg-[#0b0b0b] text-white">
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_35%,rgba(210,181,107,.2),transparent_24%),radial-gradient(circle_at_10%_85%,rgba(255,255,255,.06),transparent_30%)]" />
       <div className="absolute left-6 top-24 z-20 md:left-10">
-        <p className="text-[10px] uppercase tracking-[0.4em] text-[#d2b56b]">Svastida Atelier / 2026</p>
+        <p className="text-[10px] uppercase tracking-[0.4em] text-[#d2b56b]">Svastida / 2026</p>
       </div>
 
       <div className="relative z-10 mx-auto grid min-h-[92vh] max-w-7xl items-center px-6 pb-14 pt-28 md:grid-cols-[0.9fr_1.1fr] md:px-10">
@@ -34,7 +34,7 @@ export default function AtelierHero() {
             <span className="text-[#e8d5ae]">extraordinary.</span>
           </h1>
           <p className="animate-fade-up-delay-2 mt-7 max-w-md text-sm leading-7 text-white/65 md:text-base">
-            A digital atelier for expressive Indian fashion — discover curated pieces, shape your fit,
+            A destination for expressive Indian fashion — discover curated pieces, shape your fit,
             and turn your own fabric into a new silhouette.
           </p>
 
