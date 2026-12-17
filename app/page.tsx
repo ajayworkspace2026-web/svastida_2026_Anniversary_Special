@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Showroom from "@/components/Showroom";
 import Link from "next/link";
 import AtelierHero from "@/components/AtelierHero";
@@ -104,12 +105,14 @@ export default async function HomePage() {
               </Link>
             </div>
             <div className="aspect-square border border-black/10 bg-white p-5">
-              <div className="flex h-full items-center justify-center border border-[var(--gold)]/30 bg-[linear-gradient(135deg,#111_0%,#222_45%,#c3a24b_46%,#f6f1e3_65%,#fff_100%)] p-8 text-center">
-                <div className="max-w-xs rounded-xl bg-black/85 p-6 text-white">
-                  <p className="text-xs uppercase tracking-[0.3em]">Your fabric</p>
-                  <p className="mt-3 display-font text-4xl">Your next silhouette.</p>
-                </div>
-              </div>
+              <Image
+                src="/brand/custom-tailoring.webp"
+                alt="Gold peacock on black silk. From fabric to fashion. Custom tailoring by Svastida."
+                width={624}
+                height={620}
+                unoptimized
+                className="h-full w-full object-cover"
+              />
             </div>
           </div>
         </section>

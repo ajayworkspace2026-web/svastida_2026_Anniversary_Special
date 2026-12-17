@@ -22,3 +22,14 @@ test("storefront uses the Svastidaa wordmark and peacock favicon", async ({ page
   expect(favicon.ok()).toBeTruthy();
   expect((await favicon.body()).subarray(0, 4)).toEqual(Buffer.from([0, 0, 1, 0]));
 });
+
+test("custom tailoring shows the peacock artwork and links to the enquiry page", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "I understand" }).click();
+  const section = page.locator("section").filter({ hasText: "Bring your fabric." });
+  const artwork = section.getByRole("img", { name: /From fabric to fashion/i });
+  await artwork.scrollIntoViewIfNeeded();
+  await expect(artwork).toBeVisible();
+  await artwork.evaluate((image: HTMLImageElement) => image.decode());
+  await expect(section.getByRole("link", { name: "Explore custom tailoring" })).toHaveAttribute("href", "/customise");
+});
