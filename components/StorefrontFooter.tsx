@@ -9,6 +9,9 @@ export default function StorefrontFooter() {
           <p className="mt-3 max-w-md text-sm leading-6 text-black/50">
             Custom women&apos;s fashion with a direct, personal ordering experience.
           </p>
+          <a href="https://www.instagram.com/svastidaa/" target="_blank" rel="noopener noreferrer" aria-label="Svastida on Instagram (opens in a new tab)" className="mt-5 inline-flex h-11 w-11 items-center justify-center rounded-full border border-black/15 text-black transition-colors hover:border-[#98701b] hover:text-[#98701b]">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
+          </a>
         </div>
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.22em]">Explore</p>
