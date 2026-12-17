@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 export default function StorefrontFooter() {
@@ -5,7 +6,20 @@ export default function StorefrontFooter() {
     <footer className="border-t border-black/10 bg-white px-5 py-12 md:px-10">
       <div className="mx-auto grid max-w-7xl gap-10 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
-          <div className="display-font text-3xl font-semibold">SVASTIDA.</div>
+          <Link
+            href="/"
+            aria-label="Svastidaa home"
+            className="inline-flex rounded-xl border border-[#d2b56b]/50 bg-[#211e1b] px-4 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#98701b]"
+          >
+            <Image
+              src="/brand/svastidaa-wordmark.webp"
+              alt="Svastidaa"
+              width={640}
+              height={446}
+              unoptimized
+              className="h-24 w-auto object-contain sm:h-28"
+            />
+          </Link>
           <p className="mt-3 max-w-md text-sm leading-6 text-black/50">
             Custom women&apos;s fashion with a direct, personal ordering experience.
           </p>

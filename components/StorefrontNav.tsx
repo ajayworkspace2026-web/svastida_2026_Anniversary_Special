@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import CartLink from "@/components/cart/CartLink";
 import MobileMenu from "@/components/MobileMenu";
@@ -20,8 +21,22 @@ export default function StorefrontNav({ immersive = false }: { immersive?: boole
       }
     >
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-5 md:px-10">
-        <Link href="/" className="display-font text-3xl font-semibold tracking-wide">
-          SVASTIDA<span className="text-[var(--gold-bright)]">.</span>
+        <Link
+          href="/"
+          aria-label="Svastidaa home"
+          className={immersive
+            ? "shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8d5ae]"
+            : "shrink-0 rounded-md bg-[#211e1b] px-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#98701b]"}
+        >
+          <Image
+            src="/brand/svastidaa-wordmark.webp"
+            alt="Svastidaa"
+            width={640}
+            height={446}
+            unoptimized
+            loading="eager"
+            className="h-14 w-auto object-contain sm:h-16"
+          />
         </Link>
 
         <nav className="hidden items-center gap-8 text-sm font-medium md:flex">

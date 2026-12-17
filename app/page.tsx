@@ -75,7 +75,7 @@ export default async function HomePage() {
               <div className="mt-12 border border-dashed border-black/15 p-12 text-center">
                 <p className="display-font text-3xl">More pieces are coming soon.</p>
                 <p className="mt-2 text-sm text-black/45">
-                  Contact our atelier for a personal enquiry.
+                  Contact us for a personal enquiry.
                 </p>
               </div>
             )}
